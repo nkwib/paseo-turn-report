@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { describe, expect, it, onTestFinished } from "vitest";
-import { approveCheckRpc, recentReportsRpc, rerunRpc, settingsDefinition } from "../shared/report";
+import { approveCheckRpc, footerSummaryRpc, recentReportsRpc, rerunRpc, settingsDefinition } from "../shared/report";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const COMPILER_FILES = ["compiler.ts", "compiler-imports.ts", "plugin-sdk-specifiers.ts"];
@@ -101,7 +101,7 @@ describe("Git install", () => {
   it.skipIf(SKIP !== null)(`Paseo's own compiler accepts the committed tree with no node_modules${SKIP ? ` (skipped: ${SKIP})` : ""}`, () => {
     const plugin = archiveHead();
     expect(existsSync(join(plugin, "node_modules"))).toBe(false);
-    const expected = { error: undefined, client: true, handlers: [approveCheckRpc.name, recentReportsRpc.name, rerunRpc.name].sort(), hooks: ["agent.turn_ended", "agent.turn_started"], settings: [settingsDefinition.id] };
+    const expected = { error: undefined, client: true, handlers: [approveCheckRpc.name, footerSummaryRpc.name, recentReportsRpc.name, rerunRpc.name].sort(), hooks: ["agent.turn_ended", "agent.turn_started"], settings: [settingsDefinition.id] };
     const check = (result: ReturnType<typeof compile>, label: string) => {
       const got = { error: result.error, client: (result.clientBytes ?? 0) > 0, handlers: (result.handlers ?? []).sort(), hooks: [ ...(result.hooks ?? []) ].sort(), settings: result.settings ?? [] };
       expect.soft(got, label).toEqual(expected);
