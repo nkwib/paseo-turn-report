@@ -3,7 +3,7 @@ import { access, mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
-import { BOARD_LIMIT, DEFAULT_SETTINGS, recentReportsRpc, TurnReportSchema, type TurnReport, type TurnReportSettings } from "../shared/report";
+import { BOARD_LIMIT, DEFAULT_SETTINGS, footerSummaryRpc, recentReportsRpc, TurnReportSchema, type TurnReport, type TurnReportSettings } from "../shared/report";
 import { createReportService } from "../server/service";
 import type { AgentTimelineItem, PaseoApi } from "../server/host-types";
 import { createCheckApprovals } from "../server/approvals";
@@ -490,6 +490,15 @@ describe("stored reports", () => {
     expect(recentReportsRpc.input.safeParse({ workspaceId: null, limit: 200 }).success).toBe(true);
     const input = recentReportsRpc.input.parse({ workspaceId: null, limit: BOARD_LIMIT });
     expect(service.recent(input.workspaceId, input.limit)).toHaveLength(200);
+  });
+
+  it("the footer summary counts each agent's latest report without returning bodies", () => {
+    const kept = [stored("a2", 10), stored("a1", 5), { ...stored("b1", 5), agentId: "b", verify: { ...stored("b1", 5).verify, state: "failed" as const, exitCode: 1 } }];
+    const service = createReportService(async () => DEFAULT_SETTINGS, { initial: kept, save: () => {} });
+    const footer = service.footer();
+    expect(footerSummaryRpc.output.safeParse({ summary: footer }).success).toBe(true);
+    expect(footer).toEqual({ text: "1 red", tone: "danger" });
+    expect(createReportService(async () => DEFAULT_SETTINGS, { initial: [], save: () => {} }).footer()).toBeNull();
   });
 
   it("drops a malformed report instead of failing the whole call, and logs it once", () => {

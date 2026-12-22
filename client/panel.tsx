@@ -1,36 +1,51 @@
 import type { PluginClientContext, PluginScreenProps, PluginSidebarItemProps, PluginWorkspacePanelProps } from "@getpaseo/plugin/client";
 import { SidebarRow } from "@getpaseo/plugin/client/ui";
 import { Icon, ScrollView } from "@getpaseo/plugin/client/react-native";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import type { PluginTheme } from "@getpaseo/plugin";
 import type { TurnReport } from "../shared/report";
-import { BOARD_LIMIT, recentReportsRpc } from "../shared/report";
+import { BOARD_LIMIT, footerSummaryRpc, recentReportsRpc } from "../shared/report";
 import { useReportActions } from "./card";
-import { boardSummary, footerSummary, latestPerAgent, overallTone, timeAgo } from "./format";
+import { boardSummary, latestPerAgent, overallTone, timeAgo } from "./format";
 import { ReportBody, ReportChips, toneColor } from "./report-view";
 
 const POLL_MS = 4_000;
 export const BOARD_SCREEN_ID = "board";
 
-function useReports(client: PluginClientContext, workspaceId: string | null) {
-  const [reports, setReports] = useState<TurnReport[] | null>(null);
+/** Polls `fetch` every POLL_MS, scheduling the next request only after the previous one settles so a slow link never stacks polls. */
+function usePolled<T>(fetch: () => Promise<T>, deps: readonly unknown[]) {
+  const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const load = useCallback(() => {
-    client.rpc(recentReportsRpc, { workspaceId, limit: BOARD_LIMIT }).then(
-      (result) => {
-        setReports(result.reports);
-        setError(null);
-      },
-      (e: unknown) => setError(String(e)),
-    );
-  }, [workspaceId]);
   useEffect(() => {
-    load();
-    const timer = setInterval(load, POLL_MS);
-    return () => clearInterval(timer);
-  }, [load]);
-  return { reports, error };
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const tick = () => {
+      fetch().then(
+        (result) => {
+          if (stopped) return;
+          setData(result);
+          setError(null);
+        },
+        (e: unknown) => {
+          if (!stopped) setError(String(e));
+        },
+      ).finally(() => {
+        if (!stopped) timer = setTimeout(tick, POLL_MS);
+      });
+    };
+    tick();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, deps);
+  return { data, error };
+}
+
+function useReports(client: PluginClientContext, workspaceId: string | null) {
+  const { data, error } = usePolled(() => client.rpc(recentReportsRpc, { workspaceId, limit: BOARD_LIMIT }).then((r) => r.reports), [workspaceId]);
+  return { reports: data, error };
 }
 
 type Navigation = PluginWorkspacePanelProps["navigation"];
@@ -135,8 +150,8 @@ export function createBoardScreen(client: PluginClientContext) {
 /** Sidebar footer: the most urgent count across every agent on this host ("1 red", "2 unchecked"); opens the board. */
 export function createSidebarSummary(client: PluginClientContext) {
   return function SidebarSummary({ openScreen, currentScreen, theme }: PluginSidebarItemProps) {
-    const { reports } = useReports(client, null);
-    const footer = footerSummary(reports ?? []);
+    const { data } = usePolled(() => client.rpc(footerSummaryRpc, {}), []);
+    const footer = data?.summary ?? null;
     return (
       <SidebarRow
         icon="ListChecks"

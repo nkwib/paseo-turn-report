@@ -184,6 +184,13 @@ export const recentReportsRpc = defineRpc({
   output: z.object({ reports: z.array(TurnReportSchema) }),
 });
 
+/** Sidebar footer line, computed on the daemon so the always-mounted footer never downloads report bodies. */
+export const footerSummaryRpc = defineRpc({
+  name: "reports.footer",
+  input: z.object({}),
+  output: z.object({ summary: z.object({ text: z.string(), tone: z.enum(["success", "danger", "warning", "muted"]) }).nullable() }),
+});
+
 export const rerunRpc = defineRpc({
   name: "reports.rerun",
   input: z.object({ reportId: z.string() }),

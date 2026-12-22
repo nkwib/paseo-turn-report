@@ -1,5 +1,5 @@
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-import { approveCheckRpc, DEFAULT_SETTINGS, recentReportsRpc, rerunRpc, settingsDefinition } from "./shared/report";
+import { approveCheckRpc, DEFAULT_SETTINGS, footerSummaryRpc, recentReportsRpc, rerunRpc, settingsDefinition } from "./shared/report";
 import { createCheckApprovals } from "./server/approvals";
 import { createReportService, type ReportService } from "./server/service";
 import { createSaver, dataDirectory, ensurePrivateDirectory, loadReports } from "./server/store";
@@ -35,6 +35,7 @@ export default function contribute(server: PluginServerContext) {
   // Returns at once: hooks have a 30 s budget, and the check can take minutes.
   server.on("agent.turn_ended", async ({ agent, turnId, outcome, timeline }, { paseo }) => (await ready).turnEnded({ agent, turnId, outcome, timeline }, paseo));
   server.handle(recentReportsRpc, async ({ workspaceId, limit }) => ({ reports: (await ready).recent(workspaceId, limit) }));
+  server.handle(footerSummaryRpc, async () => ({ summary: (await ready).footer() }));
   server.handle(rerunRpc, async ({ reportId }, { paseo }) => (await ready).rerun(reportId, paseo));
   server.handle(approveCheckRpc, async ({ reportId, command }, { paseo }) => (await ready).approveCheck(reportId, command, paseo));
 

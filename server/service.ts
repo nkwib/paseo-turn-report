@@ -2,6 +2,7 @@ import { realpath } from "node:fs/promises";
 import type { PluginHookAgent } from "@getpaseo/plugin/server";
 import type { ArtifactsReport, TurnReport, TurnReportSettings, VerifyReport } from "../shared/report";
 import { CHECK_ALREADY_RUNNING, hasHiddenCharacters, MAX_REPORTS, REPORT_KIND, REPORT_VERSION, TurnReportSchema } from "../shared/report";
+import { footerSummary, type Tone } from "../shared/summary";
 import { createCheckApprovals, type CheckApprovals } from "./approvals";
 import type { AgentTimelineItem, PaseoApi } from "./host-types";
 import { changedFiles, collectArtifacts, type TurnWindow } from "./artifacts";
@@ -120,6 +121,7 @@ export interface ReportService {
   turnStarted(agent: PluginHookAgent, turnId: string | null): void;
   turnEnded(event: TurnEnded, paseo: PaseoApi): void;
   recent(workspaceId: string | null, limit: number): TurnReport[];
+  footer(): { text: string; tone: Tone } | null;
   rerun(reportId: string, paseo: PaseoApi): { ok: boolean; error: string | null };
   /** The user approved the paseo.json check shown on this report's card; it runs now and after each later turn. */
   approveCheck(reportId: string, command: string, paseo: PaseoApi): Promise<{ ok: boolean; error: string | null }>;
@@ -383,6 +385,9 @@ export function createReportService(
         }
       }
       return out;
+    },
+    footer() {
+      return footerSummary(this.recent(null, MAX_REPORTS));
     },
     rerun(reportId, paseo) {
       const report = reports.find((r) => r.id === reportId);
