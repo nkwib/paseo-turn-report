@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.1 (2026-12-23)
+
+### Fixed
+
+- The sidebar footer no longer downloads the newest 200 reports (about 258 KB) every 4 seconds to show one line, which stalled the app on slow mobile links ([#5](https://github.com/nkwib/paseo-turn-report/issues/5)). The daemon now works out that line and sends only its text and color.
+- The footer, the board and the workspace panel wait for an answer before they ask again. On a slow link, requests used to pile up.
+
 ## 0.3.0 (2026-11-13)
 
 ### Fixed
